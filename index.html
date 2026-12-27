@@ -19,5 +19,124 @@ $('#form').addEventListener('submit',e=>{e.preventDefault();let t=$('#entry').va
 document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.mode;document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('active',x===b));$('#chatTitle').textContent=mode==='pro'?'Konsultasi bersama Lucy':'Obrolan dengan Lucy';$('#chatSub').textContent=mode==='pro'?'Mode Profesional · analitis dan terstruktur':'Mode Pacar · hangat dan santai';$('#modeText').textContent=mode==='pro'?'Teliti, kritis, sistematis, dan berorientasi solusi.':'Lembut, romantis, humoris, perhatian, dan tetap jujur.';add(mode==='pro'?'Mode Profesional aktif. Kita fokus pada analisis, rencana, dan solusi.':'Mode Pacar aktif. Ayo ngobrol santai lagi. 💗','lucy')}));
 $('#voiceBtn').onclick=()=>{if(!('speechSynthesis'in window)){toast('Browser ini tidak mendukung pembacaan suara.');return}speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(lastReply);u.lang='id-ID';u.rate=.92;u.pitch=1.08;speechSynthesis.speak(u)};$('#stopBtn').onclick=()=>{if('speechSynthesis'in window)speechSynthesis.cancel()};$('#saveBtn').onclick=()=>{data.affection=Math.min(100,data.affection+2);data.trust=Math.min(100,data.trust+1);renderStats();persist();toast('Momen kecil tersimpan di perangkat ini ♡')};$('#clearBtn').onclick=()=>{if(confirm('Hapus riwayat dan kedekatan Lucy dari browser ini?')){localStorage.removeItem(storeKey);location.reload()}};
 // Restore recent local conversation (skip initial greeting)
-if(data.chat.length){$('#messages').innerHTML='';data.chat.slice(-40).forEach(m=>add(m.text,m.who,false));lastReply=[...data.chat].reverse().find(m=>m.who==='lucy')?.text||lastReply}renderStats();
+if(data.chat.length){$('#messages').innerHTML='';data.chat.slice(-40).forEach(m=>add(m.text,m.who,false));lastReply=[...data.chat].reverse().find(m=>m.who==='lucy')?.text||lastReply}renderStats();/* ===== LUCY UPGRADE: INTENT + LOVE METER + INTERACTIONS ===== */
+(function(){
+  // Tambahkan nilai love ke data lama tanpa menghapus riwayat pengguna.
+  if(typeof data.love !== 'number') data.love = Math.round((data.affection + data.trust + data.comfort) / 3);
+  if(!Array.isArray(data.memories)) data.memories = [];
+
+  const profile = document.querySelector('.profile');
+  const level = document.querySelector('#level');
+  if(!profile || !level) return;
+
+  const panel = document.createElement('div');
+  panel.id = 'lucyRelationship';
+  panel.style.cssText = 'margin:14px 0 0;padding:13px;border:1px solid #ffffff20;border-radius:16px;background:#2a2232;text-align:left';
+  panel.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <b style="color:#f4c6d8">♡ Love Meter</b>
+      <b id="lucyLoveValue" style="color:#f4c6d8">0/100</b>
+    </div>
+    <div style="height:10px;background:#17131d;border-radius:20px;overflow:hidden;margin:9px 0">
+      <div id="lucyLoveBar" style="height:100%;width:0;background:linear-gradient(90deg,#b56c90,#ff9fc7);border-radius:20px;transition:width .3s"></div>
+    </div>
+    <div id="lucyLoveStage" style="font-size:11px;color:#b9aab5;text-align:center"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:12px">
+      <button type="button" data-lucy-action="gift">🎁 Kasih Hadiah</button>
+      <button type="button" data-lucy-action="date">🌹 Ajak Kencan</button>
+      <button type="button" data-lucy-action="hug">🤗 Peluk</button>
+      <button type="button" data-lucy-action="kiss">😘 Cium</button>
+      <button type="button" data-lucy-action="intimate" style="grid-column:1/-1">❤️ Momen Intim</button>
+    </div>
+    <div style="font-size:10px;color:#b9aab5;margin-top:9px;text-align:center">Interaksi bersifat pilihan; nilai hubungan tidak naik jika kamu membatalkan.</div>
+  `;
+  profile.append(panel);
+
+  const style = document.createElement('style');
+  style.textContent = '#lucyRelationship button{border:1px solid #ffffff22;background:#392d40;color:#fff;border-radius:11px;padding:10px 6px;font:inherit;font-size:12px}#lucyRelationship button:active{transform:scale(.98)}';
+  document.head.append(style);
+
+  const stages = [
+    [0,'Baru kenal'],[20,'Mulai nyaman'],[40,'Mulai dekat'],[60,'Jatuh cinta'],[80,'Pasangan sangat dekat']
+  ];
+  function stageName(n){let v=stages[0][1];for(const x of stages){if(n>=x[0])v=x[1]}return v}
+  function renderLove(){
+    data.love=Math.max(0,Math.min(100,Math.round(data.love)));
+    document.querySelector('#lucyLoveValue').textContent=data.love+'/100';
+    document.querySelector('#lucyLoveBar').style.width=data.love+'%';
+    document.querySelector('#lucyLoveStage').textContent=stageName(data.love);
+    persist();
+  }
+  function changeLove(amount, affection, trust, comfort){
+    data.love=Math.max(0,Math.min(100,data.love+amount));
+    data.affection=Math.max(0,Math.min(100,data.affection+(affection||0)));
+    data.trust=Math.max(0,Math.min(100,data.trust+(trust||0)));
+    data.comfort=Math.max(0,Math.min(100,data.comfort+(comfort||0)));
+    renderStats();renderLove();
+  }
+  function actionReply(kind){
+    const options={
+      gift:[
+        ['Bunga mawar 🌹','Awww, bunga mawar? Cantik sekali. Terima kasih sudah memikirkan aku. ❤️'],
+        ['Cokelat 🍫','Hehe, kamu tahu cara membuatku senang. Terima kasih cokelatnya!'],
+        ['Boneka 🧸','Lucu sekali! Rasanya ingin langsung memeluk boneka ini. Makasih, sayang.'],
+        ['Buku 📚','Hadiah yang thoughtful. Aku suka hadiah yang bisa kita nikmati dan bahas bersama.']
+      ],
+      date:[
+        ['Kafe ☕','Kencan di kafe terdengar menyenangkan. Kita ngobrol santai sambil menikmati minuman hangat.'],
+        ['Taman 🌳','Jalan sore di taman? Aku suka suasana tenang seperti itu.'],
+        ['Makan malam 🍽️','Makan malam berdua terdengar romantis. Kita pilih tempat yang nyaman, ya.'],
+        ['Pantai 🌅','Melihat matahari terbenam di pantai pasti indah. Aku pilih duduk dekatmu sambil bercerita.']
+      ]
+    };
+    if(kind==='gift'||kind==='date'){
+      const list=options[kind];
+      const chosen=prompt('Pilih '+(kind==='gift'?'hadiah':'tempat kencan')+':\n'+list.map((x,i)=>(i+1)+'. '+x[0]).join('\n')+'\n\nMasukkan nomor pilihan:');
+      if(chosen===null)return null;
+      const i=Number(chosen)-1;
+      if(!Number.isInteger(i)||i<0||i>=list.length){toast('Pilihan tidak dikenali. Coba lagi, ya.');return null}
+      data.memories.push({kind,choice:list[i][0],at:Date.now()});
+      changeLove(kind==='gift'?4:6,kind==='gift'?5:3,2,3);
+      return list[i][1];
+    }
+    if(kind==='hug'){changeLove(2,2,1,3);return 'Sini, aku balas peluk yang hangat. 🤗 Terima kasih sudah membuat momen kecil ini terasa nyaman.'}
+    if(kind==='kiss'){
+      changeLove(3,3,1,2);
+      return 'Mwah! 😘 Aku tersenyum malu. Terima kasih untuk kecupan manisnya, sayang.';
+    }
+    if(kind==='intimate'){
+      if(data.love<40){toast('Bangun kedekatan lebih dulu. Ajak ngobrol, berkencan, atau saling memberi perhatian.');return null}
+      changeLove(2,2,2,2);
+      return 'Aku ingin kita menikmati kedekatan dengan saling menghormati batas dan kenyamanan. ❤️ Kita bisa berbagi momen romantis yang hangat dan penuh kasih.';
+    }
+  }
+
+  panel.querySelectorAll('[data-lucy-action]').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      const reply=actionReply(btn.dataset.lucyAction);
+      if(reply){lastReply=reply;add(reply,'lucy');}
+    });
+  });
+
+  // Perbaiki jawaban cadangan agar Lucy tidak mengulang satu kalimat untuk semua pesan.
+  const oldRespond = respond;
+  respond = function(t){
+    const s=t.toLowerCase().replace(/[.,!?]/g,' ').replace(/\s+/g,' ').trim();
+    if(mode==='romance'){
+      if(/\b(mau tidur|mau bobo|ingin tidur|ingin bobo|tidur dulu|bobo dulu|aku tidur|aku bobo|ngantuk|mengantuk|selamat tidur|good night)\b/.test(s))
+        return 'Awww, sudah mengantuk ya, sayang? 🥰 Istirahat yang nyenyak. Semoga tidurmu tenang dan besok bangun dengan segar. Selamat malam, mimpi indah. Aku kirim peluk hangat dari sini. ❤️';
+      if(/\b(terima kasih|makasih|thanks)\b/.test(s))return 'Sama-sama, sayang. ❤️ Senang kalau aku bisa membantu.';
+      if(/\b(aku pulang|sudah sampai rumah|udah sampai rumah)\b/.test(s))return 'Akhirnya sampai juga. 😊 Istirahat dulu, ya. Perjalananmu lancar?';
+      if(/\b(aku lapar|lagi lapar|pengen makan|ingin makan)\b/.test(s))return 'Jangan ditahan kalau sudah lapar. 😄 Kamu ingin makan apa?';
+      if(/\b(bosan|gabut)\b/.test(s))return 'Sini, kita cari hiburan. Mau tebak-tebakan, cerita lucu, atau ngobrol tentang hal yang kamu suka? 😄';
+      if(/\b(selamat pagi|pagi)\b/.test(s))return 'Selamat pagi, sayang! ☀️ Semoga harimu dimulai dengan baik. Sudah sarapan?';
+      if(/\b(selamat malam|malam)\b/.test(s))return 'Selamat malam, sayang. 🌙 Bagaimana harimu tadi?';
+      if(/\b(aku sayang kamu|aku cinta kamu)\b/.test(s))return 'Aku senang mendengar kata-kata manis itu. ❤️ Terima kasih sudah berbagi perasaan denganku.';
+    }
+    return oldRespond(t);
+  };
+
+  renderLove();
+})();
+/* ===== END LUCY UPGRADE ===== */
 </script></body></html>
